@@ -19,10 +19,9 @@ Bir şirket yeni bir ERP programına (stok, sipariş ve fatura takibi yapan yaz�
 
 Satırları toplayan bir program 60 bidon görür ve "stok yeterli" der. Gerçekte 30 bidon vardır ve yağ kritik seviyenin altındadır. Araç ikisini de bildirir:
 
-```text
-5. kayıt  UYARI  MERKEZ deposunda toplam 30 BIDON var, kritik seviye 50. Kritik seviyeye ulaşmak için 20 BIDON gerekiyor.
-6. kayıt  HATA   5. kayıtla aynı SKU, depo, lot ve seri (YAG-HVG46-20 / MERKEZ / lot LOT-2026-021). Stok toplamına katılmadı, fazla kaydı silin.
-```
+> **5. kayıt, uyarı:** MERKEZ deposunda toplam 30 BIDON var, kritik seviye 50. Kritik seviyeye ulaşmak için 20 BIDON gerekiyor.
+>
+> **6. kayıt, hata:** 5. kayıtla aynı SKU, depo, lot ve seri (YAG-HVG46-20 / MERKEZ / lot LOT-2026-021). Stok toplamına katılmadı, fazla kaydı silin.
 
 ## Nasıl çalışır?
 
@@ -53,6 +52,7 @@ Claude Code'da örnek dosyayla alınmış bir cevap:
 ## Özellikler
 
 - XML dosyalarını pakete gömülü XSD şemasıyla doğrular.
+- CSV ve SQLite dosyalarında `Stok Kodu`, `Barkod`, `Miktar` gibi Türkçe başlıkları tanır.
 - GTIN-8, 12, 13 ve 14 barkodlarının uzunluğunu ve kontrol hanesini denetler.
 - Mükerrer kayıtları, farklı SKU'larda paylaşılan barkodları ve tekrar eden seri numaralarını bulur.
 - Stoğu SKU ve depo bazında toplar, tükenen ve kritik seviyenin altına inen ürünleri listeler. Mükerrer satırlar toplama bir kez girer.
@@ -302,18 +302,19 @@ Kaynaklar: `erp://files`, `erp://rules`, `erp://schema/inventory.xsd`, `erp://re
 
 ## Dosya biçimleri
 
-| Alan | CSV ve SQLite sütunu | XML elemanı | Zorunlu |
+| CSV ve SQLite sütunu | Kabul edilen Türkçe başlıklar | XML elemanı | Zorunlu |
 | --- | --- | --- | --- |
-| Stok kodu | `sku` | `Sku` | evet |
-| Barkod | `barcode` | `Barcode` | hayır, boşsa `missing_barcode` bulgusu olur |
-| Ürün adı | `name` | `Name` | evet |
-| Birim | `unit` | `Unit` | evet |
-| Depo | `warehouse` | `Warehouse` | evet |
-| Miktar | `quantity` | `Quantity` | evet |
-| Kritik seviye | `critical_level` | `CriticalLevel` | evet |
-| Lot no | `lot_no` | `LotNo` | hayır |
-| Seri no | `serial_no` | `SerialNo` | hayır |
+| `sku` | Stok Kodu, Ürün Kodu, Malzeme Kodu | `Sku` | evet |
+| `barcode` | Barkod, Barkod No, Barkod Numarası | `Barcode` | hayır, boşsa `missing_barcode` bulgusu olur |
+| `name` | Ürün Adı, Stok Adı, Malzeme Adı | `Name` | evet |
+| `unit` | Birim, Ölçü Birimi | `Unit` | evet |
+| `warehouse` | Depo, Depo Adı, Depo Kodu | `Warehouse` | evet |
+| `quantity` | Miktar, Stok Miktarı, Adet | `Quantity` | evet |
+| `critical_level` | Kritik Seviye, Kritik Stok, Kritik Stok Seviyesi, Minimum Stok, Asgari Stok | `CriticalLevel` | evet |
+| `lot_no` | Lot No, Lot Numarası, Parti No | `LotNo` | hayır |
+| `serial_no` | Seri No, Seri Numarası | `SerialNo` | hayır |
 
+- **Başlıklar:** büyük/küçük harf, Türkçe karakter ve noktalama fark etmez; `STOK_ADI` ile `Stok Adı` aynıdır. Tanınmayan sütunlar yok sayılır. Aynı bilgiye iki sütun karşılık geliyorsa (`Depo Kodu` ve `Depo Adı`) araç birini seçmez, hangilerinin çakıştığını söyler.
 - **CSV:** başlık satırı zorunludur, sütun sırası serbesttir. Ayraç `,` veya `;`; kodlama UTF-8, olmazsa Windows Türkçe (`cp1254`).
 - **XML:** kök eleman `InventoryMigration`, her kayıt bir `Item`. Alanların sırası tablodaki gibidir. Şema: [`data/inventory_schema.xsd`](data/inventory_schema.xsd).
 - **SQLite:** `.db`, `.sqlite` veya `.sqlite3` dosyasında `inventory` adlı tablo.
@@ -343,6 +344,7 @@ src/erp_audit/
   core/                denetim kuralları; arayüzlerden habersizdir
     sandbox.py         hangi dosyanın açılabileceğine karar verir
     loaders.py         CSV, XML ve SQLite dosyalarını okur
+    columns.py         Türkçe ve İngilizce sütun başlıklarını alanlarla eşler
     validators.py      barkod, satır ve XML şema kuralları
     inventory.py       mükerrer kayıt ve kritik stok kuralları
     reporting.py       JSON ve Markdown rapor
@@ -357,7 +359,7 @@ Kodu okumaya `core/validators.py` ve `core/inventory.py` ile başlayın; işin �
 ## Bilinen sınırlar
 
 - XML biçimi bu projeye özeldir. Belirli bir ERP ürününün dışa aktarım dosyasını doğrudan okumaz, önce alanları eşlemek gerekir.
-- Sütun başlıkları tablodaki İngilizce adlarla yazılmalıdır. `Stok Kodu` veya `Miktar` gibi başlıklar henüz tanınmaz.
+- Yalnız [tablodaki](#dosya-biçimleri) sütun başlıkları tanınır. Farklı adlar için önce dosyadaki başlığı değiştirmek gerekir.
 - Birim çevrimi yapılmaz ve sunucu ağ üzerinden değil, yalnız aynı bilgisayarda çalışır.
 
 ## Geliştirme

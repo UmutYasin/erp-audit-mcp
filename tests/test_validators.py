@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import sqlite3
+import unicodedata
 
 import pytest
 from lxml import etree
 
+from erp_audit.core.columns import ALIASES, match_columns
 from erp_audit.core.errors import DataFormatError
 from erp_audit.core.loaders import load_dataset
 from erp_audit.core.models import IssueCode, SourceFormat
@@ -20,6 +22,17 @@ from erp_audit.core.validators import (
 
 XML_ROOT = '<InventoryMigration sourceSystem="TEST" exportedAt="2026-01-15T08:30:00">'
 REQUIRED_COLUMNS = ("sku", "name", "unit", "warehouse", "quantity", "critical_level")
+COLUMNS = (
+    "sku",
+    "barcode",
+    "name",
+    "unit",
+    "warehouse",
+    "quantity",
+    "critical_level",
+    "lot_no",
+    "serial_no",
+)
 
 
 # --- Barcodes ---------------------------------------------------------------------------------
@@ -252,6 +265,79 @@ def test_missing_required_column(write_csv, make_row, column):
         load_dataset(write_csv([make_row()], columns=columns))
 
 
+TURKISH_HEADER = (
+    "Stok Kodu",
+    "Barkod",
+    "Stok Adı",
+    "Birim",
+    "Depo",
+    "Miktar",
+    "Kritik Seviye",
+    "Lot No",
+    "Seri No",
+)
+
+
+def replace_header(path, header, delimiter=","):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join([delimiter.join(header), *lines[1:]]), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        str,
+        lambda name: name.replace("i", "İ").replace("ı", "I").upper(),
+        lambda name: name.lower().replace(" ", "_"),
+        lambda name: f"  {name}. ",
+        lambda name: unicodedata.normalize("NFD", name),
+        lambda name: name.translate(str.maketrans("ıöüşçğ", "iouscg")),
+    ],
+    ids=["plain", "upper", "underscore", "punctuation", "decomposed", "ascii"],
+)
+def test_turkish_header(write_csv, make_row, change):
+    row = make_row(lot_no="L1", serial_no="S1", quantity="1")
+    expected = load_dataset(write_csv([row])).records
+    path = replace_header(write_csv([row]), [change(name) for name in TURKISH_HEADER])
+    assert load_dataset(path).records == expected
+
+
+@pytest.mark.parametrize(
+    ("field", "header"), [(field, name) for field in ALIASES for name in ALIASES[field]]
+)
+def test_every_alias_is_matched_to_its_field(field, header):
+    names = [header if name == field else name for name in ALIASES]
+    assert match_columns(names)[field] == names.index(header)
+
+
+def test_canonical_name_wins_over_an_alias(write_csv, make_row):
+    path = write_csv([make_row(lot_no="ignored")])
+    header = ["Stok Kodu" if name == "lot_no" else name for name in COLUMNS]
+    assert load_dataset(replace_header(path, header)).records[0].sku == "SKU-1"
+
+
+@pytest.mark.parametrize(
+    ("replaced", "named"),
+    [
+        ({"warehouse": "Depo Kodu", "lot_no": "Depo Adı"}, ("Depo Kodu", "Depo Adı")),
+        ({"lot_no": "quantity"}, ("quantity",)),
+    ],
+    ids=["aliases", "canonical"],
+)
+def test_ambiguous_columns_are_named(write_csv, make_row, replaced, named):
+    header = [replaced.get(name, name) for name in COLUMNS]
+    with pytest.raises(DataFormatError) as error:
+        load_dataset(replace_header(write_csv([make_row()]), header))
+    assert all(name in str(error.value) for name in named)
+
+
+def test_missing_column_message_offers_the_turkish_name(write_csv, make_row):
+    columns = [name for name in REQUIRED_COLUMNS if name != "quantity"]
+    with pytest.raises(DataFormatError, match=r"eksik: quantity \('Miktar'\)\."):
+        load_dataset(write_csv([make_row()], columns=columns))
+
+
 def test_multi_line_field_keeps_rows_and_lines(write_csv, make_row, audit, codes):
     rows = [make_row(1, name="Vida\nM8"), make_row(2, barcode=""), make_row(3, barcode="")]
     report = audit(write_csv(rows))
@@ -376,6 +462,29 @@ def test_sqlite_null_quantity(write_db, make_row, audit, codes):
 def test_sqlite_without_inventory_table(write_db, make_row):
     with pytest.raises(DataFormatError):
         load_dataset(write_db([make_row()], table="stock"))
+
+
+def test_sqlite_turkish_columns(write_db, make_row):
+    path = write_db([make_row()])
+    expected = load_dataset(path).records
+    connection = sqlite3.connect(path)
+    for old, new in zip(COLUMNS, TURKISH_HEADER, strict=True):
+        connection.execute(f'ALTER TABLE inventory RENAME COLUMN {old} TO "{new}"')
+    connection.close()
+    assert load_dataset(path).records == expected
+
+
+def test_sqlite_column_name_is_quoted(tmp_path):
+    path = tmp_path / "quoted.db"
+    connection = sqlite3.connect(path)
+    # Punctuation is ignored when matching, so this name counts as "Miktar".
+    connection.execute(
+        'CREATE TABLE inventory (sku, name, unit, warehouse, """Miktar"";--", critical_level)'
+    )
+    connection.execute("INSERT INTO inventory VALUES ('A', 'Ürün', 'ADET', 'MERKEZ', 7, 0)")
+    connection.commit()
+    connection.close()
+    assert [record.quantity for record in load_dataset(path).records] == [7]
 
 
 def test_sqlite_missing_column(write_db, make_row):

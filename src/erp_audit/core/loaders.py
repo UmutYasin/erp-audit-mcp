@@ -6,7 +6,7 @@ import csv
 import io
 import re
 import sqlite3
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -19,6 +19,7 @@ from lxml import etree
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
+from erp_audit.core.columns import match_columns
 from erp_audit.core.errors import DataFormatError
 from erp_audit.core.models import (
     InventoryRecord,
@@ -50,7 +51,6 @@ _FIELD_LABELS = {
     "lot_no": "Lot numarası",
     "serial_no": "Seri numarası",
 }
-_OPTIONAL_FIELDS = frozenset({"barcode", "lot_no", "serial_no"})
 _NUMERIC_FIELDS = ("quantity", "critical_level")
 # Same notation as xs:decimal, so all three formats accept the same numbers.
 _PLAIN_DECIMAL = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)", re.ASCII)
@@ -177,15 +177,6 @@ def _describe_problem(raw: object, detail: ErrorDetails) -> str:
             )
 
 
-def _require_columns(names: Iterable[str]) -> None:
-    missing = _FIELD_LABELS.keys() - _OPTIONAL_FIELDS - set(names)
-    if missing:
-        listed = ", ".join(name for name in _FIELD_LABELS if name in missing)
-        raise DataFormatError(
-            f"Zorunlu sütun eksik: {listed}. Beklenen sütunlar: {', '.join(_FIELD_LABELS)}."
-        )
-
-
 # --- CSV --------------------------------------------------------------------------------
 
 
@@ -194,7 +185,7 @@ def _read_csv(path: Path, collector: _RowCollector) -> None:
     delimiter = _detect_delimiter(text)
     rows = _csv_rows(text, delimiter)
     _, header = next(rows, (0, []))
-    columns = _map_columns(header)
+    columns = match_columns(header)
     for line, cells in rows:
         if len(cells) == len(header):
             collector.add(line, {name: cells[index] for name, index in columns.items()})
@@ -243,15 +234,6 @@ def _csv_rows(text: str, delimiter: str) -> Iterator[tuple[int, list[str]]]:
             f"CSV dosyası {line}. satırda başlayan kayıtta okunamadı. Çift tırnaklar kapanmamış "
             "veya bir hücre çok uzun olabilir."
         ) from None
-
-
-def _map_columns(header: Sequence[str]) -> dict[str, int]:
-    names = [name.strip().lower() for name in header]
-    repeated = [name for name in _FIELD_LABELS if names.count(name) > 1]
-    if repeated:
-        raise DataFormatError(f"Başlıkta aynı sütun birden fazla kez var: {', '.join(repeated)}.")
-    _require_columns(names)
-    return {name: names.index(name) for name in _FIELD_LABELS if name in names}
 
 
 # --- XML --------------------------------------------------------------------------------
@@ -355,10 +337,10 @@ def _read_sqlite(path: Path, collector: _RowCollector) -> None:
             (page_size,) = connection.execute("PRAGMA page_size").fetchone()
             if path.stat().st_size % page_size:
                 raise sqlite3.DatabaseError
-            names = _sqlite_columns(connection)
-            query = f"SELECT {', '.join(names)} FROM inventory ORDER BY rowid"  # noqa: S608
+            columns = _sqlite_columns(connection)
+            query = f"SELECT {', '.join(columns.values())} FROM inventory ORDER BY rowid"  # noqa: S608
             for cells in connection.execute(query):
-                collector.add(None, dict(zip(names, map(_sqlite_value, cells), strict=True)))
+                collector.add(None, dict(zip(columns, map(_sqlite_value, cells), strict=True)))
     except sqlite3.Error:
         raise DataFormatError(
             "SQLite dosyası okunamadı. Dosya bozuk, şifreli veya beklenen biçimde değil."
@@ -398,16 +380,16 @@ def _sqlite_uri(path: Path) -> str:
     return f"file://{prefix}{quote(absolute, safe='/:')}?mode=ro&immutable=1"
 
 
-def _sqlite_columns(connection: sqlite3.Connection) -> list[str]:
-    """Return the known columns of the inventory table. Names come from our list, not the file."""
+def _sqlite_columns(connection: sqlite3.Connection) -> dict[str, str]:
+    """Map every known field to its column in the inventory table, quoted for use in SQL."""
     table = connection.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND lower(name) = 'inventory'"
     ).fetchone()
     if table is None:
         raise DataFormatError("Veritabanında 'inventory' adlı bir tablo yok.")
-    present = {str(row[1]).lower() for row in connection.execute("PRAGMA table_xinfo(inventory)")}
-    _require_columns(present)
-    return [name for name in _FIELD_LABELS if name in present]
+    names = [str(row[1]) for row in connection.execute("PRAGMA table_xinfo(inventory)")]
+    quoted = ['"' + name.replace('"', '""') + '"' for name in names]
+    return {field: quoted[position] for field, position in match_columns(names).items()}
 
 
 def _sqlite_value(value: object) -> object:

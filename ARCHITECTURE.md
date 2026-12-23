@@ -51,6 +51,10 @@ class DataSandbox:
     def resolve(self, relative: str) -> Path     # güvenli mutlak yol veya SandboxError ailesi
     def list_files(self) -> list[SourceFile]     # desteklenen dosyalar, ada göre sıralı
 
+# core/columns.py
+ALIASES: Mapping[str, tuple[str, ...]]           # alan -> kabul edilen Türkçe başlıklar
+def match_columns(names: Sequence[str]) -> dict[str, int]
+
 # core/loaders.py
 DEFAULT_MAX_ROWS = 200_000
 def load_dataset(path: Path, *, max_rows: int = DEFAULT_MAX_ROWS) -> LoadedDataset
@@ -91,9 +95,11 @@ class AuditService:
 
 Kanonik alanlar: `sku, barcode, name, unit, warehouse, quantity, critical_level, lot_no, serial_no`. `barcode`, `lot_no`, `serial_no` boş olabilir.
 
+CSV ve SQLite sütunları `core/columns.py` içindeki `match_columns` ile alanlara eşlenir. Kanonik ad her zaman önceliklidir; yoksa Türkçe karşılıklar (`ALIASES`) aranır. Karşılaştırmada harf büyüklüğü, Türkçe karakterler ve noktalama yok sayılır. Bir alana iki aday düşerse dosya, adayların adı verilerek `DataFormatError` ile reddedilir; birini seçmek tahmin olurdu. XML eleman adları şemada sabittir.
+
 - **CSV:** başlık satırı zorunlu, sütun sırası serbest. Ayraç `,` veya `;`. Kodlama UTF-8 (BOM olabilir), olmazsa `cp1254`. Sütun sayısı tutmayan satır `invalid_value` olur. Zorunlu sütun hiç yoksa dosya `DataFormatError` ile reddedilir.
 - **XML:** kök `InventoryMigration` (`sourceSystem`, `exportedAt` öznitelikleri), altında sıralı alanlarıyla `Item`: `Sku, Barcode?, Name, Unit, Warehouse, Quantity, CriticalLevel, LotNo?, SerialNo?`. İsim alanı (namespace) yok.
-- **SQLite:** sabit adlı `inventory` tablosu, kanonik sütun adları, `rowid` sırası.
+- **SQLite:** sabit adlı `inventory` tablosu, `rowid` sırası.
 
 Hiç kaydı olmayan dosya temiz sayılmaz, `DataFormatError` ile reddedilir: boş çıkan bir dışa aktarım "başarılı" görünmemelidir.
 
@@ -134,7 +140,7 @@ Tehdit: MCP araçlarının argümanlarını bir dil modeli üretir, denetlenen d
 - **Yol:** yalnız veri kökünün altındaki göreli yollar. Mutlak yol, sürücü harfi, UNC, `..`, NUL, `:` (NTFS alternatif akış), Windows aygıt adları (`CON`, `NUL`, …) ve kök dışına çıkan sembolik bağlantı reddedilir. Son denetim çözülmüş gerçek yol üzerindedir.
 - **Boyut ve tür:** uzantı izin listesi, 20 MiB ve 200.000 satır sınırı.
 - **XML:** `resolve_entities=False`, `load_dtd=False`, `no_network=True`, `huge_tree=False`. `DOCTYPE` içeren dosya bütünüyle reddedilir (XXE ve "billion laughs").
-- **SQLite:** `mode=ro&immutable=1`, ek olarak `PRAGMA query_only=ON`. `immutable` yan dosyaları yok saydığı için, boş olmayan `-wal` (eski veri) veya yarım kalmış `-journal` (onaylanmamış veri) varsa dosya reddedilir. Dışarıdan SQL veya tablo adı alınmaz.
+- **SQLite:** `mode=ro&immutable=1`, ek olarak `PRAGMA query_only=ON`. `immutable` yan dosyaları yok saydığı için, boş olmayan `-wal` (eski veri) veya yarım kalmış `-journal` (onaylanmamış veri) varsa dosya reddedilir. Dışarıdan SQL veya tablo adı alınmaz. Dosyadaki sütun adı sorguya yalnız bilinen bir alanla eşleşirse ve tırnaklanarak girer.
 - **Çıktı:** kontrol ve görünmez karakterler kayıtlarda reddedilir, bulgu metinlerinden temizlenir. Markdown hücreleri ve Rich işaretlemesi kaçırılır. MCP sunucu talimatı, dosya içeriğinin veri olduğunu ve talimat sayılmaması gerektiğini belirtir.
 - **Hata mesajı:** beklenmeyen istisnaların metni istemciye gitmez.
 
