@@ -1,12 +1,12 @@
 # Mimari
 
-`erp-audit-mcp`, ERP veri göçü dosyalarını (XML, CSV, SQLite) **salt-okunur** denetler. Aynı iş mantığını iki arayüz kullanır: insanlar için CLI, AI ajanları için MCP sunucusu.
+`erp-audit-mcp`, ERP veri göçü dosyalarını (XML, CSV, SQLite) **salt-okunur** denetler. Aynı iş mantığını üç arayüz kullanır: insanlar için web ekranı ve CLI, AI ajanları için MCP sunucusu.
 
 ## 1. Katmanlar
 
 ```text
-   cli/main.py            mcp_server/server.py        ← adaptörler: girdi al, çıktı biçimle
-          \                   /
+   cli/main.py   web/server.py   mcp_server/server.py ← adaptörler: girdi al, çıktı biçimle
+          \           |           /
            core/service.py                            ← kullanım senaryoları (AuditService)
           /      |       |       \
   sandbox.py  loaders.py  validators.py  inventory.py ← dosya güvenliği, okuma, kurallar
@@ -16,7 +16,7 @@
 
 Kurallar:
 
-- `core/` hiçbir zaman `mcp`, `typer` veya `rich` import etmez.
+- `core/` hiçbir zaman `mcp`, `typer`, `rich` veya `starlette` import etmez.
 - Adaptörler iş kuralı içermez. Dosya okuyan her işlem `AuditService` üzerinden geçer; dosya gerektirmeyen işlevler (`check_barcode`, `schema_text`, `RULES`, rapor biçimleme) doğrudan çağrılabilir.
 - `core/` içindeki hiçbir fonksiyon dosya yazmaz, ağ kullanmaz, `print` çağırmaz.
 - Beklenen her hata `ErpAuditError` alt sınıfıdır. Mesajı kullanıcıya gösterilebilir ve mutlak yol içermez.
@@ -76,6 +76,7 @@ def stock_issues(records: Sequence[InventoryRecord]) -> list[Issue]
 def format_quantity(value: Decimal) -> str       # 30.000 -> "30", 12.50 -> "12.5", üstel gösterim yok
 def to_json(report: AuditReport) -> str          # girintili, Türkçe karakterler kaçışsız
 def to_markdown(report: AuditReport, *, max_issues: int | None = None) -> str
+def to_csv(report: AuditReport) -> str           # `;` ayraçlı, formüller etkisiz
 
 # core/service.py
 class AuditService:
@@ -86,6 +87,7 @@ class AuditService:
     def for_file(cls, path: Path) -> tuple[AuditService, str]                  # CLI: (servis, dosya adı)
     def list_files(self) -> list[SourceFile]
     def audit(self, file: str) -> AuditReport
+    def inspect(self, file: str) -> tuple[AuditReport, tuple[InventoryRecord, ...]]
     def duplicates(self, file: str) -> list[DuplicateGroup]
     def stock_alerts(self, file: str, warehouse: str | None = None) -> list[StockAlert]
     def lookup(self, file: str, query: str) -> ItemLookup
@@ -178,7 +180,24 @@ Fabrika: `create_server(data_dir: Path | None = None) -> MCPServer`. Giriş nokt
 
 Çıkış kodları: `0` temiz, `1` bulgu var (`--fail-on` eşiğine göre; `barcode` için geçersiz kod), `2` kullanım veya girdi hatası. `duplicates` ve `stock` bilgi komutudur, bulgu olsa da `0` döner. `--output` var olan dosyanın üzerine yazmaz.
 
-## 7. Örnek veri sözleşmesi
+## 7. Web yüzeyi
+
+`erp-audit-web [--port 8765] [--no-browser]`. Kapı doluysa boş bir kapı seçilir.
+
+| Yol | Amaç |
+| --- | --- |
+| `GET /` ve `/static/…` | Sayfa |
+| `POST /api/audit` | Gövde: dosyanın kendisi. Yanıt: rapor, kurallar, bulgusu olan kayıtların adı ve deposu, kritik stoklar |
+| `POST /api/report.csv` | Aynı gövde, CSV rapor |
+| `GET /sample_migration.xml` | Örnek dosya |
+
+Dosya adı `X-File-Name` başlığında, yüzde kodlamasıyla gelir. Beklenen hatalar `{"error": …}` ile 422, büyük dosya 413 döner.
+
+- **Durum tutulmaz:** dosya her istekte yeniden gönderilir, geçici klasöre sabit bir adla yazılır ve istek bitince silinir. Gelen ad hiçbir zaman yol olmaz.
+- **Erişim:** yalnız `127.0.0.1`. `Host` denetimi DNS rebinding'i, zorunlu özel başlık başka sitelerin isteklerini engeller (CORS izni verilmez).
+- **Sayfa:** CSP yalnız kendi dosyalarına izin verir. Dosya içeriği DOM'a yalnız metin olarak girer.
+
+## 8. Örnek veri sözleşmesi
 
 Testler bu tabloya dayanır.
 

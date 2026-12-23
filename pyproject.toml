@@ -23,7 +23,9 @@ dependencies = [
     "mcp>=2.4,<3",
     "pydantic>=2.14,<3",
     "rich>=15",
+    "starlette>=1.0,<2",
     "typer>=0.29",
+    "uvicorn>=0.30",
 ]
 
 [project.optional-dependencies]
@@ -38,6 +40,7 @@ dev = [
 [project.scripts]
 erp-audit = "erp_audit.cli.main:app"
 erp-audit-mcp = "erp_audit.mcp_server.server:main"
+erp-audit-web = "erp_audit.web.server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/erp_audit"]

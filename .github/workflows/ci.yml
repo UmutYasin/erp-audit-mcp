@@ -99,6 +99,8 @@ jobs:
               "sample_inventory.db",
               "sample_migration.xml",
           }, samples
+          static = {path.name for path in (package / "web" / "static").iterdir()}
+          assert static == {"index.html", "app.css", "app.js", "icon.svg"}, static
 
 
           async def main() -> None:

@@ -1,4 +1,4 @@
-"""Use cases shared by the CLI and the MCP server."""
+"""Use cases shared by the CLI, the web page and the MCP server."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from erp_audit.core.models import (
     AuditReport,
     AuditSummary,
     DuplicateGroup,
+    InventoryRecord,
     Issue,
     IssueCode,
     ItemLookup,
@@ -54,14 +55,19 @@ class AuditService:
         return self._sandbox.list_files()
 
     def audit(self, file: str) -> AuditReport:
+        return self.inspect(file)[0]
+
+    def inspect(self, file: str) -> tuple[AuditReport, tuple[InventoryRecord, ...]]:
+        """Audit a file and also return the records it was based on."""
         dataset = self._load(file)
         issues = _all_issues(dataset)
-        return AuditReport(
+        report = AuditReport(
             source=dataset.source,
             format=dataset.format,
             summary=_summarize(dataset, issues),
             issues=tuple(issues),
         )
+        return report, dataset.records
 
     def duplicates(self, file: str) -> list[DuplicateGroup]:
         return find_duplicates(self._load(file).records)

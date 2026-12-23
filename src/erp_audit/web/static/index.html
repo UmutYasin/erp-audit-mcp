@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ERP Denetim</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <p class="brand"><img src="/static/icon.svg" alt="" width="28" height="28">ERP Denetim</p>
+  <p class="local">Dosyan bu bilgisayardan çıkmaz</p>
+</header>
+
+<main>
+  <section id="start" class="start">
+    <h1>Stok dosyanı ERP’ye aktarmadan önce kontrol et</h1>
+    <p class="lead">Eksik ve hatalı barkodları, iki kez yazılmış kayıtları ve kritik stokları satır satır gösterir. Dosyanı değiştirmez.</p>
+    <div id="drop" class="drop">
+      <div class="drop-bars" aria-hidden="true"></div>
+      <p class="drop-title">Dosyanı buraya bırak</p>
+      <button id="choose" class="button primary" type="button">Dosya seç</button>
+      <p class="hint">CSV, XML veya SQLite, en fazla 20 MB</p>
+    </div>
+    <p class="sample">Elinde dosya yok mu? <button id="sample" class="link" type="button">Örnek dosyayla dene</button></p>
+  </section>
+
+  <p id="error" class="alert" role="alert" hidden></p>
+  <p id="busy" class="busy" role="status" hidden>Dosya denetleniyor…</p>
+
+  <section id="result" hidden>
+    <div class="verdict" id="verdict">
+      <div class="verdict-text">
+        <p id="file-name" class="file-name"></p>
+        <h2 id="headline" tabindex="-1"></h2>
+        <p id="summary"></p>
+        <p id="progress" class="progress" hidden></p>
+      </div>
+      <div class="actions">
+        <button id="again" class="button primary" type="button">Yeniden denetle</button>
+        <button id="download" class="button" type="button">Excel’e indir</button>
+        <button id="other" class="button" type="button">Başka dosya</button>
+      </div>
+      <figure class="strip-box">
+        <div id="strip" class="strip" aria-hidden="true"></div>
+        <figcaption id="strip-text"></figcaption>
+      </figure>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Sonuçlar">
+      <button id="tab-issues" role="tab" type="button" aria-controls="panel-issues">Bulgular <span id="count-issues"></span></button>
+      <button id="tab-stock" role="tab" type="button" aria-controls="panel-stock">Kritik stok <span id="count-stock"></span></button>
+    </div>
+
+    <div id="panel-issues" role="tabpanel" aria-labelledby="tab-issues" class="issues">
+      <div id="rules" class="rules" role="group" aria-label="Soruna göre süz"></div>
+      <div class="list">
+        <div class="filters">
+          <input id="search" type="search" placeholder="Stok kodu veya ürün ara" aria-label="Stok kodu veya ürün ara" autocomplete="off">
+          <select id="warehouse" aria-label="Depoya göre süz"></select>
+          <button id="clear" class="link" type="button" hidden>Süzmeyi kaldır</button>
+        </div>
+        <p id="shown" class="shown" role="status"></p>
+        <ol id="issues"></ol>
+        <button id="more" class="button" type="button" hidden></button>
+      </div>
+    </div>
+
+    <div id="panel-stock" role="tabpanel" aria-labelledby="tab-stock" hidden>
+      <ol id="stock" class="stock"></ol>
+      <p id="stock-note" class="shown"></p>
+    </div>
+  </section>
+</main>
+
+<div id="veil" class="veil" hidden><p>Bırak, denetleyelim</p></div>
+<input id="picker" type="file" accept=".csv,.xml,.db,.sqlite,.sqlite3" hidden>
+</body>
+</html>

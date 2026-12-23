@@ -1,7 +1,9 @@
-"""JSON and Markdown rendering of an audit report."""
+"""JSON, Markdown and CSV rendering of an audit report."""
 
 from __future__ import annotations
 
+import csv
+import io
 import re
 from collections.abc import Iterable, Iterator
 from decimal import Decimal
@@ -32,6 +34,30 @@ def to_markdown(report: AuditReport, *, max_issues: int | None = None) -> str:
     """Render the report; `max_issues` limits only the issue table, not the counts."""
     sections = (_header(report), _rule_counts(report), _issue_table(report, max_issues))
     return "\n\n".join("\n".join(section) for section in sections if section) + "\n"
+
+
+def to_csv(report: AuditReport) -> str:
+    """List the findings for a spreadsheet, with the separator Turkish Excel expects."""
+    stream = io.StringIO()
+    writer = csv.writer(stream, delimiter=";", lineterminator="\r\n")
+    writer.writerow(("Kayıt", "Satır", "Önem", "Kural", "SKU", "Açıklama"))
+    for issue in report.issues:
+        writer.writerow(
+            (
+                "" if issue.row is None else issue.row,
+                "" if issue.line is None else issue.line,
+                _SEVERITY_LABELS[issue.severity],
+                RULES[issue.code].title,
+                _plain_cell(issue.sku or ""),
+                _plain_cell(issue.message),
+            )
+        )
+    return stream.getvalue()
+
+
+def _plain_cell(text: str) -> str:
+    """Stop a spreadsheet from running text of an audited file as a formula."""
+    return f"'{text}" if text.startswith(("=", "+", "-", "@")) else text
 
 
 def _header(report: AuditReport) -> list[str]:

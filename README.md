@@ -1,12 +1,14 @@
 # erp-audit-mcp
 
-> **English:** A read-only auditor for ERP inventory and migration files (XML, CSV, SQLite) that finds schema errors, bad or missing barcodes, duplicates and critical stock levels. The same checks are available to people through a command line tool and to AI assistants through a Model Context Protocol (MCP) server.
+> **English:** A read-only auditor for ERP inventory and migration files (XML, CSV, SQLite) that finds schema errors, bad or missing barcodes, duplicates and critical stock levels. The same checks are available to people through a local web page and a command line tool, and to AI assistants through a Model Context Protocol (MCP) server.
 
 ## Kısaca
 
 Bir şirket yeni bir ERP programına (stok, sipariş ve fatura takibi yapan yazılım) geçerken ürünlerini eski sistemden dosyayla taşır. Bu dosyalar çoğu zaman hatalıdır: barkodu olmayan ürün, iki kez yazılmış satır, Excel'in `8,69052E+12` biçimine çevirdiği barkod, miktar yerine yazılmış "on iki". Hatalar ERP'ye girdikten sonra ayıklamak zordur.
 
-`erp-audit-mcp` dosyayı **aktarımdan önce** okur ve neyin, hangi kayıtta yanlış olduğunu listeler. Dosyayı değiştirmez, veri aktarmaz, ağ bağlantısı kurmaz.
+`erp-audit-mcp` dosyayı **aktarımdan önce** okur ve neyin, hangi kayıtta yanlış olduğunu listeler. Dosyayı değiştirmez, veri aktarmaz, internete bağlanmaz.
+
+![Denetim ekranı: örnek dosyada 9 hata ve 5 uyarı, satır satır açıklamalarıyla](docs/ekran.jpg)
 
 ## Bir örnek
 
@@ -28,14 +30,17 @@ Satırları toplayan bir program 60 bidon görür ve "stok yeterli" der. Gerçek
 ```mermaid
 flowchart LR
     A["Eski sistemden gelen dosya<br/>XML, CSV veya SQLite"] --> B["Denetim kuralları<br/>şema, barkod, mükerrer, stok"]
+    B --> W["erp-audit-web<br/>tarayıcı ekranı"]
     B --> C["erp-audit<br/>komut satırı"]
     B --> D["erp-audit-mcp<br/>MCP sunucusu"]
+    W --> G["Sürükle bırak, süz,<br/>Excel'e indir"]
     C --> E["Terminalde tablo,<br/>JSON veya Markdown rapor"]
     D --> F["Claude veya GPT ile<br/>sohbet ederek denetim"]
 ```
 
-Aynı denetim iki yoldan kullanılır:
+Aynı denetim üç yoldan kullanılır:
 
+- **`erp-audit-web`**: tarayıcıda açılan ekran. Dosyayı sürükleyip bırakmak yeterlidir.
 - **`erp-audit`**: terminalden ve betiklerden çalışır, yapay zekâ gerektirmez.
 - **`erp-audit-mcp`**: yapay zekâ asistanına bağlanır. MCP (Model Context Protocol), asistanların dış araçları kullanmasını sağlayan ortak standarttır.
 
@@ -70,7 +75,7 @@ git clone https://github.com/UmutYasin/erp-audit-mcp.git
 cd erp-audit-mcp
 python -m venv .venv
 .venv\Scripts\python -m pip install .
-.venv\Scripts\erp-audit audit data\sample_migration.xml
+.venv\Scripts\erp-audit-web
 ```
 
 **Linux / macOS**
@@ -80,10 +85,26 @@ git clone https://github.com/UmutYasin/erp-audit-mcp.git
 cd erp-audit-mcp
 python3 -m venv .venv
 .venv/bin/python -m pip install .
-.venv/bin/erp-audit audit data/sample_migration.xml
+.venv/bin/erp-audit-web
 ```
 
+Son komut denetim ekranını tarayıcıda açar; **Örnek dosyayla dene** ile başlayabilirsiniz.
+
 `data/` klasöründeki örnek dosyalar bilerek hatalı satırlar içerir. Aşağıdaki örneklerde `erp-audit` komutunun `PATH` üzerinde olduğu varsayılır; sanal ortamı etkinleştirmeniz yeterlidir.
+
+## Denetim ekranı
+
+```bash
+erp-audit-web
+```
+
+1. Dosyayı sayfaya bırakın veya **Dosya seç** ile açın.
+2. Üstteki şeritte her çizgi dosyadaki bir kayıttır (büyük dosyada bir grup kayıt). Kırmızı hatayı, sarı uyarıyı gösterir; çizgiye basınca yalnız o kayıtların bulguları kalır.
+3. Bulguları soruna, depoya, stok koduna veya ürün adına göre süzün.
+4. Dosyayı kendi programınızda düzeltip kaydedin ve **Yeniden denetle** düğmesine basın. Ekran, hata sayısının önceki denetime göre nasıl değiştiğini söyler. Chrome ve Edge dosyayı kendiliğinden yeniden okur, diğer tarayıcılar yeniden seçmenizi ister.
+5. **Excel'e indir** bütün bulguları CSV olarak kaydeder.
+
+Sayfa yalnız kendi bilgisayarınızdan açılabilir (`127.0.0.1`) ve dosya internete gönderilmez. Denetim sırasında alınan geçici kopya hemen silinir. Windows'ta `.venv\Scripts\erp-audit-web.exe` dosyasına çift tıklamak da yeterlidir. Seçenekler: `--port`, `--no-browser`.
 
 ## Komut satırı
 
@@ -331,7 +352,8 @@ Araç argümanlarını bir dil modeli üretir, dosyalar dışarıdan gelir; ikis
 - MCP araçları yalnız veri klasörünün içindeki göreli yolları açar. `..`, mutlak yol, UNC, NTFS alternatif akışı, Windows aygıt adları ve klasör dışına çıkan bağlantılar reddedilir.
 - `DOCTYPE` içeren XML bütünüyle reddedilir (XXE ve "billion laughs"), ağ erişimi kapalıdır.
 - SQLite dosyaları salt-okunur açılır, dışarıdan SQL kabul edilmez.
-- Raporlardaki dosya içeriği Markdown ve terminal işaretlemesine karşı kaçırılır; MCP hata mesajları mutlak yol içermez.
+- Denetim ekranı yalnız `127.0.0.1` adresini dinler. Yabancı alan adları (DNS rebinding) ve başka sitelerden gelen istekler reddedilir, sayfa dışarıdan hiçbir dosya yüklemez.
+- Raporlardaki dosya içeriği Markdown ve terminal işaretlemesine, CSV'de formüllere karşı kaçırılır; MCP hata mesajları mutlak yol içermez.
 - Dosya içeriği modele veri olarak sunulur, ancak bir dil modelinin içindeki metinden etkilenmesi tümüyle önlenemez. Asistanın önerdiği değişiklikleri uygulamadan önce gözden geçirin.
 
 Ayrıntılar: [ARCHITECTURE.md, bölüm 4](ARCHITECTURE.md#4-güvenlik-modeli).
@@ -347,9 +369,10 @@ src/erp_audit/
     columns.py         Türkçe ve İngilizce sütun başlıklarını alanlarla eşler
     validators.py      barkod, satır ve XML şema kuralları
     inventory.py       mükerrer kayıt ve kritik stok kuralları
-    reporting.py       JSON ve Markdown rapor
-    service.py         iki arayüzün ortak giriş noktası
+    reporting.py       JSON, Markdown ve CSV rapor
+    service.py         üç arayüzün ortak giriş noktası
   cli/                 terminal arayüzü (Typer, Rich)
+  web/                 tarayıcı ekranı (Starlette; HTML, CSS ve JavaScript, derleme adımı yok)
   mcp_server/          yapay zekâ asistanları için araçlar (MCP SDK)
 tests/                 300'den fazla otomatik test
 ```
@@ -360,7 +383,7 @@ Kodu okumaya `core/validators.py` ve `core/inventory.py` ile başlayın; işin �
 
 - XML biçimi bu projeye özeldir. Belirli bir ERP ürününün dışa aktarım dosyasını doğrudan okumaz, önce alanları eşlemek gerekir.
 - Yalnız [tablodaki](#dosya-biçimleri) sütun başlıkları tanınır. Farklı adlar için önce dosyadaki başlığı değiştirmek gerekir.
-- Birim çevrimi yapılmaz ve sunucu ağ üzerinden değil, yalnız aynı bilgisayarda çalışır.
+- Birim çevrimi yapılmaz ve sunucular ağ üzerinden değil, yalnız aynı bilgisayarda çalışır.
 
 ## Geliştirme
 
