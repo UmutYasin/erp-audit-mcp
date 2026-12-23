@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Structure and types of an inventory migration file.
+  Business rules (barcode, stock level, duplicates, text length) are checked in code.
+  Item is a global element so that every row can be validated on its own.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="unqualified">
+  <xs:element name="InventoryMigration">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="Item" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="sourceSystem" type="xs:string" use="required"/>
+      <xs:attribute name="exportedAt" type="xs:dateTime" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="Item">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Sku" type="xs:string"/>
+        <xs:element name="Barcode" type="xs:string" minOccurs="0"/>
+        <xs:element name="Name" type="xs:string"/>
+        <xs:element name="Unit" type="xs:string"/>
+        <xs:element name="Warehouse" type="xs:string"/>
+        <xs:element name="Quantity" type="xs:decimal"/>
+        <xs:element name="CriticalLevel" type="xs:decimal"/>
+        <xs:element name="LotNo" type="xs:string" minOccurs="0"/>
+        <xs:element name="SerialNo" type="xs:string" minOccurs="0"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

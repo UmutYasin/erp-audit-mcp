@@ -1,0 +1,3 @@
+# Same bytes on every system, so line numbers and fixtures do not depend on Git settings.
+* text=auto eol=lf
+*.db binary

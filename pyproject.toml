@@ -1,0 +1,78 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "erp-audit-mcp"
+version = "0.1.0"
+description = "Read-only MCP server and CLI that audits ERP stock, barcode and XML/CSV migration data."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Umut Yasin Akçay" }]
+keywords = ["mcp", "erp", "inventory", "barcode", "xml", "data-quality"]
+classifiers = [
+    "Environment :: Console",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Typing :: Typed",
+]
+dependencies = [
+    "lxml>=6.2",
+    "mcp>=2.4,<3",
+    "pydantic>=2.14,<3",
+    "rich>=15",
+    "typer>=0.29",
+]
+
+[project.optional-dependencies]
+dev = [
+    "build>=1.2",
+    "mypy>=1.14",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.9",
+]
+
+[project.scripts]
+erp-audit = "erp_audit.cli.main:app"
+erp-audit-mcp = "erp_audit.mcp_server.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/erp_audit"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"data" = "erp_audit/sample_data"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+
+[tool.coverage.run]
+source = ["erp_audit"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "PTH", "RUF", "S", "SIM", "UP"]
+# Turkish text legitimately contains letters such as "ı" that ruff flags as ambiguous.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["lxml.*"]
+ignore_missing_imports = true

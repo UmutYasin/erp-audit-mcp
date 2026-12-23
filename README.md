@@ -1,0 +1,386 @@
+# erp-audit-mcp
+
+> **English:** A read-only auditor for ERP inventory and migration files (XML, CSV, SQLite) that finds schema errors, bad or missing barcodes, duplicates and critical stock levels. The same checks are available to people through a command line tool and to AI assistants through a Model Context Protocol (MCP) server.
+
+## Kısaca
+
+Bir şirket yeni bir ERP programına (stok, sipariş ve fatura takibi yapan yazılım) geçerken ürünlerini eski sistemden dosyayla taşır. Bu dosyalar çoğu zaman hatalıdır: barkodu olmayan ürün, iki kez yazılmış satır, Excel'in `8,69052E+12` biçimine çevirdiği barkod, miktar yerine yazılmış "on iki". Hatalar ERP'ye girdikten sonra ayıklamak zordur.
+
+`erp-audit-mcp` dosyayı **aktarımdan önce** okur ve neyin, hangi kayıtta yanlış olduğunu listeler. Dosyayı değiştirmez, veri aktarmaz, ağ bağlantısı kurmaz.
+
+## Bir örnek
+
+[Örnek dosyada](data/sample_migration.xml) hidrolik yağ iki kez yazılmış:
+
+| Kayıt | Ürün | Depo | Lot | Miktar | Kritik seviye |
+| --- | --- | --- | --- | --- | --- |
+| 5 | YAG-HVG46-20 | MERKEZ | LOT-2026-021 | 30 | 50 |
+| 6 | YAG-HVG46-20 | MERKEZ | LOT-2026-021 | 30 | 50 |
+
+Satırları toplayan bir program 60 bidon görür ve "stok yeterli" der. Gerçekte 30 bidon vardır ve yağ kritik seviyenin altındadır. Araç ikisini de bildirir:
+
+```text
+5. kayıt  UYARI  MERKEZ deposunda toplam 30 BIDON var, kritik seviye 50. Kritik seviyeye ulaşmak için 20 BIDON gerekiyor.
+6. kayıt  HATA   5. kayıtla aynı SKU, depo, lot ve seri (YAG-HVG46-20 / MERKEZ / lot LOT-2026-021). Stok toplamına katılmadı, fazla kaydı silin.
+```
+
+## Nasıl çalışır?
+
+```mermaid
+flowchart LR
+    A["Eski sistemden gelen dosya<br/>XML, CSV veya SQLite"] --> B["Denetim kuralları<br/>şema, barkod, mükerrer, stok"]
+    B --> C["erp-audit<br/>komut satırı"]
+    B --> D["erp-audit-mcp<br/>MCP sunucusu"]
+    C --> E["Terminalde tablo,<br/>JSON veya Markdown rapor"]
+    D --> F["Claude veya GPT ile<br/>sohbet ederek denetim"]
+```
+
+Aynı denetim iki yoldan kullanılır:
+
+- **`erp-audit`**: terminalden ve betiklerden çalışır, yapay zekâ gerektirmez.
+- **`erp-audit-mcp`**: yapay zekâ asistanına bağlanır. MCP (Model Context Protocol), asistanların dış araçları kullanmasını sağlayan ortak standarttır.
+
+**Hataları yapay zekâ değil, Python kodu bulur.** Asistan yalnız soruyu anlar, doğru aracı çağırır ve sonucu açıklar. Bu yüzden aynı dosya her seferinde aynı bulguları verir.
+
+Claude Code'da örnek dosyayla alınmış bir cevap:
+
+> **Soru:** Bu dosyada MERKEZ deposunda hangi ürünler kritik seviyenin altında, her birinden kaç tane eksik?
+>
+> **Claude:** MERKEZ deposunda 2 ürün kritik seviyenin altında:
+> - KCE-TKZ-35 (Yağ Keçesi 35x52x7 NBR): stok 0, 25 ADET eksik.
+> - YAG-HVG46-20 (Hidrolik Yağ ISO VG 46 20 L): stok 30, 20 BIDON eksik.
+
+## Özellikler
+
+- XML dosyalarını pakete gömülü XSD şemasıyla doğrular.
+- GTIN-8, 12, 13 ve 14 barkodlarının uzunluğunu ve kontrol hanesini denetler.
+- Mükerrer kayıtları, farklı SKU'larda paylaşılan barkodları ve tekrar eden seri numaralarını bulur.
+- Stoğu SKU ve depo bazında toplar, tükenen ve kritik seviyenin altına inen ürünleri listeler. Mükerrer satırlar toplama bir kez girer.
+- Belirsiz sayıyı tahmin etmez: `12,50` sessizce dönüştürülmez, hata olarak bildirilir.
+- Sonucu tablo, JSON veya Markdown olarak verir. Çıkış kodları CI hatlarında kullanılabilir.
+
+## Hızlı başlangıç
+
+Python 3.11 veya üstü gerekir. Paket PyPI'da yayımlanmadı, proje klasöründen kurulur. Git kullanmıyorsanız sayfanın üstündeki **Code > Download ZIP** ile indirin, çıkardığınız klasörde terminal açın ve `git clone` ile `cd` satırlarını atlayın.
+
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/UmutYasin/erp-audit-mcp.git
+cd erp-audit-mcp
+python -m venv .venv
+.venv\Scripts\python -m pip install .
+.venv\Scripts\erp-audit audit data\sample_migration.xml
+```
+
+**Linux / macOS**
+
+```bash
+git clone https://github.com/UmutYasin/erp-audit-mcp.git
+cd erp-audit-mcp
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+.venv/bin/erp-audit audit data/sample_migration.xml
+```
+
+`data/` klasöründeki örnek dosyalar bilerek hatalı satırlar içerir. Aşağıdaki örneklerde `erp-audit` komutunun `PATH` üzerinde olduğu varsayılır; sanal ortamı etkinleştirmeniz yeterlidir.
+
+## Komut satırı
+
+| Komut | Amaç |
+| --- | --- |
+| `erp-audit audit DOSYA` | Tam denetim |
+| `erp-audit duplicates DOSYA` | Mükerrer kayıt, barkod ve seri numaraları |
+| `erp-audit stock DOSYA` | Kritik seviyenin altındaki stoklar |
+| `erp-audit barcode KOD...` | Barkod doğrulama |
+| `erp-audit rules` | Kural kataloğu |
+
+### Tam denetim
+
+```console
+$ erp-audit audit data/sample_inventory.csv
+Dosya  sample_inventory.csv
+Biçim  csv
+Kayıt  15 (14 okundu, 1 reddedildi)
+Sonuç  BAŞARISIZ (3 hata, 2 uyarı)
+
+Adet | Önem  | Kod              | Kural
+-----+-------+------------------+-------------------------
+   1 | HATA  | invalid_value    | Geçersiz değer
+   1 | HATA  | missing_barcode  | Eksik barkod
+   1 | HATA  | duplicate_record | Mükerrer kayıt
+   1 | UYARI | out_of_stock     | Stok tükenmiş
+   1 | UYARI | below_critical   | Kritik seviyenin altında
+
+Kayıt | Satır | Önem  | Kural                    | SKU           | Mesaj
+------+-------+-------+--------------------------+---------------+-----------------------------------------------------
+    4 |     5 | UYARI | Kritik seviyenin altında | KYS-XPZ-1000  | MERKEZ deposunda toplam 12 ADET var, kritik seviye
+      |       |       |                          |               | 40. Kritik seviyeye ulaşmak için 28 ADET gerekiyor.
+    9 |    10 | UYARI | Stok tükenmiş            | KCE-TKZ-50    | SUBE-IZMIR deposunda stok tükenmiş (toplam 0 ADET),
+      |       |       |                          |               | kritik seviye 30. Kritik seviyeye ulaşmak için 30
+      |       |       |                          |               | ADET gerekiyor.
+   12 |    13 | HATA  | Mükerrer kayıt           | HRT-R1AT-38   | 3. kayıtla aynı SKU, depo, lot ve seri (HRT-R1AT-38
+      |       |       |                          |               | / SUBE-IZMIR / lot LOT-2026-102). Stok toplamına
+      |       |       |                          |               | katılmadı, fazla kaydı silin.
+   13 |    14 | HATA  | Eksik barkod             | BNT-IZL-19    | Barkod boş. Ürün kartındaki GTIN değerini ekleyin.
+   15 |    16 | HATA  | Geçersiz değer           | YAG-GRB220-20 | Miktar sayı olarak okunamadı: '12,50'. Ondalık
+      |       |       |                          |               | ayırıcı nokta olmalı, binlik ayırıcı kullanılmamalı
+      |       |       |                          |               | (örnek: 1250.5).
+```
+
+`audit` seçenekleri:
+
+| Seçenek | Anlamı |
+| --- | --- |
+| `--format table\|json\|markdown` | Çıktı biçimi |
+| `--output YOL` | JSON veya Markdown çıktısını yeni bir dosyaya yazar, var olan dosyanın üzerine yazmaz |
+| `--fail-on error\|warning\|never` | Çıkış kodunu `1` yapan en düşük önem derecesi (varsayılan `error`) |
+
+```bash
+erp-audit audit data/sample_migration.xml --format markdown --output rapor.md
+erp-audit audit data/sample_inventory.db --format json --fail-on warning
+```
+
+Windows PowerShell 5.1'de çıktıyı `>` ile dosyaya yönlendirmek Türkçe harfleri bozabilir, çünkü PowerShell metni yeniden kodlar. Rapor için `--output` kullanın.
+
+### Kritik stok
+
+```console
+$ erp-audit stock data/sample_migration.xml
+Durum   | SKU          | Ürün                        | Depo       |   Miktar | Kritik | Eksik
+--------+--------------+-----------------------------+------------+----------+--------+------
+KRİTİK  | KBL-NYAF-25  | NYAF Kablo 2,5 mm² Siyah    | SUBE-IZMIR | 75 METRE |    200 |   125
+TÜKENDİ | KCE-TKZ-35   | Yağ Keçesi 35x52x7 NBR      | MERKEZ     |   0 ADET |     25 |    25
+KRİTİK  | YAG-HVG46-20 | Hidrolik Yağ ISO VG 46 20 L | MERKEZ     | 30 BIDON |     50 |    20
+```
+
+Tek depo için `--warehouse DEPO`, betikler için `--json` ekleyin.
+
+### Mükerrerler
+
+```console
+$ erp-audit duplicates data/sample_migration.xml
+Tür     | Ortak değer                              | Kayıtlar | SKU
+--------+------------------------------------------+----------+--------------------------
+Kayıt   | YAG-HVG46-20 / MERKEZ / lot LOT-2026-021 | 5, 6     | YAG-HVG46-20
+Barkod  | 8690000000012                            | 1, 7     | RLM-6204-2RS, RLM-6204-ZZ
+Seri no | RDK-SNS-I40 / seri SN-ORNEK-0202         | 15, 16   | RDK-SNS-I40
+```
+
+### Barkod doğrulama
+
+```console
+$ erp-audit barcode 4006381333931 4006381333932 "8,69052E+12"
+Barkod        | Sonuç    | Tür     | Açıklama
+--------------+----------+---------+-----------------------------------------------------------------------------------
+4006381333931 | GEÇERLİ  | GTIN-13 | Geçerli GTIN-13 barkodu.
+4006381333932 | GEÇERSİZ | GTIN-13 | GTIN-13 kontrol hanesi yanlış: son hane 2, olması gereken 1. Barkodu etiketten
+              |          |         | yeniden okutun.
+8,69052E+12   | GEÇERSİZ | -       | Barkod bilimsel gösterime çevrilmiş, son haneleri kaybolmuş. Excel'de sütunu Metin
+              |          |         | yapıp veriyi kaynaktan yeniden aktarın.
+```
+
+### Çıkış kodları
+
+| Kod | Anlamı |
+| --- | --- |
+| `0` | Temiz. `duplicates` ve `stock` bilgi komutlarıdır, bulgu olsa da `0` döner. |
+| `1` | `audit` için `--fail-on` eşiğine ulaşan bulgu, `barcode` için geçersiz kod var |
+| `2` | Kullanım veya girdi hatası: dosya yok, tür desteklenmiyor, dosya okunamıyor |
+
+## MCP sunucusu
+
+Sunucu stdio üzerinden çalışır ve yalnız `ERP_AUDIT_DATA_DIR` ile verilen klasörün içindeki dosyaları görür. Değişken tanımlı değilse paketteki örnek veriler sunulur.
+
+Projenin içinde yapay zekâ modeli yoktur ve API anahtarı istemez. Hangi asistanı kullanıyorsanız sunucuyu ona siz bağlarsınız; stdio üzerinden MCP destekleyen her istemci uygundur. Claude Code ve OpenAI Codex CLI ile denendi. Asistana sorduğunuz dosyaların bulguları, o asistanın sağlayıcısına gönderilir. Bunu istemiyorsanız yapay zekâ gerektirmeyen `erp-audit` komutunu kullanın.
+
+### Claude Desktop
+
+Ayarlar > Developer > Edit Config ile `claude_desktop_config.json` dosyasını açın, kendi yollarınızı yazın ve uygulamayı tamamen kapatıp yeniden başlatın.
+
+Windows:
+
+```json
+{
+  "mcpServers": {
+    "erp-audit": {
+      "command": "C:\\projeler\\erp-audit-mcp\\.venv\\Scripts\\erp-audit-mcp.exe",
+      "env": { "ERP_AUDIT_DATA_DIR": "C:\\veri\\erp" }
+    }
+  }
+}
+```
+
+macOS ve Linux:
+
+```json
+{
+  "mcpServers": {
+    "erp-audit": {
+      "command": "/opt/erp-audit-mcp/.venv/bin/erp-audit-mcp",
+      "env": { "ERP_AUDIT_DATA_DIR": "/veri/erp" }
+    }
+  }
+}
+```
+
+### Claude Code
+
+```bash
+claude mcp add --env ERP_AUDIT_DATA_DIR=/veri/erp --transport stdio erp-audit \
+  -- /opt/erp-audit-mcp/.venv/bin/erp-audit-mcp
+```
+
+PowerShell'de `--` işaretini tırnak içinde yazın; `claude` bir `.ps1` betiği üzerinden çalışıyorsa PowerShell tırnaksız `--` işaretini siler:
+
+```powershell
+claude mcp add --env ERP_AUDIT_DATA_DIR=C:\veri\erp --transport stdio erp-audit '--' C:\projeler\erp-audit-mcp\.venv\Scripts\erp-audit-mcp.exe
+```
+
+Bağlantıyı `claude mcp get erp-audit` ile denetleyin. Kayıt varsayılan olarak yalnız bulunduğunuz projede geçerlidir; bütün projeler için `--scope user` ekleyin.
+
+### OpenAI Codex CLI
+
+```bash
+codex mcp add erp-audit --env ERP_AUDIT_DATA_DIR=/veri/erp \
+  -- /opt/erp-audit-mcp/.venv/bin/erp-audit-mcp
+```
+
+PowerShell'de burada da `--` işaretini tırnak içinde yazın.
+
+### Docker
+
+```bash
+docker build -t erp-audit-mcp .
+claude mcp add --transport stdio erp-audit \
+  -- docker run -i --rm --read-only -v /veri/erp:/data:ro erp-audit-mcp
+```
+
+Claude Desktop için aynı komut:
+
+```json
+{
+  "mcpServers": {
+    "erp-audit": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--read-only", "-v", "/veri/erp:/data:ro", "erp-audit-mcp"]
+    }
+  }
+}
+```
+
+Kapsayıcı root olmayan bir kullanıcıyla (UID 10001) çalışır, bu yüzden dosyalar diğer kullanıcılar tarafından okunabilir olmalıdır. Sunucu ağ kullanmadığı için `--network none` eklenebilir. Aynı imajla CLI:
+
+```bash
+docker run --rm --read-only -v /veri/erp:/data:ro --entrypoint erp-audit erp-audit-mcp audit dosya.xml
+```
+
+### Araçlar
+
+Bütün araçlar salt-okunurdur ve istemciye böyle bildirilir (`readOnlyHint`).
+
+| Araç | Amaç |
+| --- | --- |
+| `list_data_files()` | Denetlenebilir dosyalar |
+| `audit_file(file, severity?, codes?, limit=50, offset=0)` | Tam denetim: özet ve sayfalı bulgular |
+| `find_duplicates(file, limit=50)` | Mükerrer kayıt, barkod ve seri grupları |
+| `check_critical_stock(file, warehouse?, limit=50)` | Kritik seviyenin altındaki stoklar, en büyük eksikten başlayarak |
+| `lookup_item(file, query)` | SKU veya barkoda göre kayıtlar ve bulguları |
+| `check_barcode(barcode)` | Tek barkodun GTIN doğrulaması |
+| `build_markdown_report(file, max_issues=100)` | Paylaşılabilir Markdown rapor |
+
+Kaynaklar: `erp://files`, `erp://rules`, `erp://schema/inventory.xsd`, `erp://report/{file}`.
+
+### Örnek sorular
+
+- "Hangi dosyaları denetleyebilirsin?"
+- "`sample_migration.xml` ERP'ye aktarılmaya hazır mı? Önce düzeltmem gereken hatalar neler?"
+- "Bu dosyada aynı barkodu paylaşan ürünler var mı?"
+- "Merkez depoda hangi ürünleri sipariş etmeliyim? En acilden başla."
+- "4006381333932 geçerli bir barkod mu?"
+- "Tedarikçiye göndermek için Markdown rapor hazırla."
+
+## Dosya biçimleri
+
+| Alan | CSV ve SQLite sütunu | XML elemanı | Zorunlu |
+| --- | --- | --- | --- |
+| Stok kodu | `sku` | `Sku` | evet |
+| Barkod | `barcode` | `Barcode` | hayır, boşsa `missing_barcode` bulgusu olur |
+| Ürün adı | `name` | `Name` | evet |
+| Birim | `unit` | `Unit` | evet |
+| Depo | `warehouse` | `Warehouse` | evet |
+| Miktar | `quantity` | `Quantity` | evet |
+| Kritik seviye | `critical_level` | `CriticalLevel` | evet |
+| Lot no | `lot_no` | `LotNo` | hayır |
+| Seri no | `serial_no` | `SerialNo` | hayır |
+
+- **CSV:** başlık satırı zorunludur, sütun sırası serbesttir. Ayraç `,` veya `;`; kodlama UTF-8, olmazsa Windows Türkçe (`cp1254`).
+- **XML:** kök eleman `InventoryMigration`, her kayıt bir `Item`. Alanların sırası tablodaki gibidir. Şema: [`data/inventory_schema.xsd`](data/inventory_schema.xsd).
+- **SQLite:** `.db`, `.sqlite` veya `.sqlite3` dosyasında `inventory` adlı tablo.
+- Ondalık ayırıcı noktadır (`12.50`), binlik ayırıcı kullanılmaz. `1.234` bu yüzden 1,234 olarak okunur; kaynak sisteminiz noktayı binlik ayırıcı yazıyorsa önce onu kaldırın.
+- Bir ürünün aynı depodaki satırları aynı birimde olmalıdır, birim çevrimi yapılmaz.
+- Sınırlar: dosya başına 20 MiB ve 200.000 kayıt. Hiç kaydı olmayan dosya hata verir.
+
+Bulgu kodlarının tam listesi `erp-audit rules` çıktısında ve [ARCHITECTURE.md](ARCHITECTURE.md) belgesindedir.
+
+## Güvenlik
+
+Araç argümanlarını bir dil modeli üretir, dosyalar dışarıdan gelir; ikisi de güvenilmez girdi sayılır.
+
+- MCP araçları yalnız veri klasörünün içindeki göreli yolları açar. `..`, mutlak yol, UNC, NTFS alternatif akışı, Windows aygıt adları ve klasör dışına çıkan bağlantılar reddedilir.
+- `DOCTYPE` içeren XML bütünüyle reddedilir (XXE ve "billion laughs"), ağ erişimi kapalıdır.
+- SQLite dosyaları salt-okunur açılır, dışarıdan SQL kabul edilmez.
+- Raporlardaki dosya içeriği Markdown ve terminal işaretlemesine karşı kaçırılır; MCP hata mesajları mutlak yol içermez.
+- Dosya içeriği modele veri olarak sunulur, ancak bir dil modelinin içindeki metinden etkilenmesi tümüyle önlenemez. Asistanın önerdiği değişiklikleri uygulamadan önce gözden geçirin.
+
+Ayrıntılar: [ARCHITECTURE.md, bölüm 4](ARCHITECTURE.md#4-güvenlik-modeli).
+
+## Proje yapısı
+
+```text
+data/                  örnek dosyalar (uydurma veri, bilerek hatalı) ve XML şeması
+src/erp_audit/
+  core/                denetim kuralları; arayüzlerden habersizdir
+    sandbox.py         hangi dosyanın açılabileceğine karar verir
+    loaders.py         CSV, XML ve SQLite dosyalarını okur
+    validators.py      barkod, satır ve XML şema kuralları
+    inventory.py       mükerrer kayıt ve kritik stok kuralları
+    reporting.py       JSON ve Markdown rapor
+    service.py         iki arayüzün ortak giriş noktası
+  cli/                 terminal arayüzü (Typer, Rich)
+  mcp_server/          yapay zekâ asistanları için araçlar (MCP SDK)
+tests/                 300'den fazla otomatik test
+```
+
+Kodu okumaya `core/validators.py` ve `core/inventory.py` ile başlayın; işin özü bu iki dosyadadır. Tasarım kararları ve gerekçeleri [ARCHITECTURE.md](ARCHITECTURE.md) belgesindedir.
+
+## Bilinen sınırlar
+
+- XML biçimi bu projeye özeldir. Belirli bir ERP ürününün dışa aktarım dosyasını doğrudan okumaz, önce alanları eşlemek gerekir.
+- Sütun başlıkları tablodaki İngilizce adlarla yazılmalıdır. `Stok Kodu` veya `Miktar` gibi başlıklar henüz tanınmaz.
+- Birim çevrimi yapılmaz ve sunucu ağ üzerinden değil, yalnız aynı bilgisayarda çalışır.
+
+## Geliştirme
+
+```bash
+python -m pip install -e ".[dev]"
+pytest
+ruff check .
+ruff format --check .
+mypy
+python -m build --wheel
+```
+
+Testler [ARCHITECTURE.md](ARCHITECTURE.md) içindeki sözleşmeye dayanır. Örnek veritabanı `data/sample_inventory.csv` dosyasından üretilir:
+
+```bash
+python scripts/build_sample_db.py
+```
+
+## Proje hakkında
+
+Umut Yasin Akçay'ın öğrenme ve portföy projesidir.
+
+## Lisans
+
+[MIT](LICENSE)

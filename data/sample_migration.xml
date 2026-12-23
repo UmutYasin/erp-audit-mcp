@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Örnek veri. Gerçek şirket, ürün veya stok bilgisi içermez; hatalar bilerek konmuştur. -->
+<InventoryMigration sourceSystem="ORNEK-ERP" exportedAt="2026-01-31T09:00:00">
+  <Item>
+    <Sku>RLM-6204-2RS</Sku>
+    <Barcode>8690000000012</Barcode>
+    <Name>Bilyalı Rulman 6204 2RS</Name>
+    <Unit>ADET</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>240</Quantity>
+    <CriticalLevel>100</CriticalLevel>
+    <LotNo>LOT-2026-014</LotNo>
+  </Item>
+  <Item>
+    <Sku>CVT-M8X40-88</Sku>
+    <Name>Altı Köşe Cıvata M8x40 8.8 Galvaniz</Name>
+    <Unit>KUTU</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>85</Quantity>
+    <CriticalLevel>20</CriticalLevel>
+  </Item>
+  <Item>
+    <Sku>HRT-R2AT-12</Sku>
+    <Barcode>8690000000031</Barcode>
+    <Name>Hidrolik Hortum R2AT 1/2 inç</Name>
+    <Unit>METRE</Unit>
+    <Warehouse>SUBE-IZMIR</Warehouse>
+    <Quantity>120.5</Quantity>
+    <CriticalLevel>50</CriticalLevel>
+  </Item>
+  <Item>
+    <Sku>KYS-SPA-1250</Sku>
+    <Barcode>8690000000043</Barcode>
+    <Name>V Kayışı SPA 1250</Name>
+    <Unit>ADET</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>on iki</Quantity>
+    <CriticalLevel>10</CriticalLevel>
+  </Item>
+  <Item>
+    <Sku>YAG-HVG46-20</Sku>
+    <Barcode>8690000000050</Barcode>
+    <Name>Hidrolik Yağ ISO VG 46 20 L</Name>
+    <Unit>BIDON</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>30</Quantity>
+    <CriticalLevel>50</CriticalLevel>
+    <LotNo>LOT-2026-021</LotNo>
+  </Item>
+  <Item>
+    <Sku>YAG-HVG46-20</Sku>
+    <Barcode>8690000000050</Barcode>
+    <Name>Hidrolik Yağ ISO VG 46 20 L</Name>
+    <Unit>BIDON</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>30</Quantity>
+    <CriticalLevel>50</CriticalLevel>
+    <LotNo>LOT-2026-021</LotNo>
+  </Item>
+  <Item>
+    <Sku>RLM-6204-ZZ</Sku>
+    <Barcode>8690000000012</Barcode>
+    <Name>Bilyalı Rulman 6204 ZZ</Name>
+    <Unit>ADET</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>160</Quantity>
+    <CriticalLevel>80</CriticalLevel>
+    <LotNo>LOT-2026-015</LotNo>
+  </Item>
+  <Item>
+    <Sku>KBL-NYAF-25</Sku>
+    <Barcode>8690000000081</Barcode>
+    <Name>NYAF Kablo 2,5 mm² Siyah</Name>
+    <Unit>METRE</Unit>
+    <Warehouse>SUBE-IZMIR</Warehouse>
+    <Quantity>75</Quantity>
+    <CriticalLevel>200</CriticalLevel>
+  </Item>
+  <Item>
+    <Sku>KCE-TKZ-35</Sku>
+    <Barcode>8690000000098</Barcode>
+    <Name>Yağ Keçesi 35x52x7 NBR</Name>
+    <Unit>ADET</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>0</Quantity>
+    <CriticalLevel>25</CriticalLevel>
+  </Item>
+  <Item>
+    <Sku>BNT-ZMP-125</Sku>
+    <Barcode>8690000000104</Barcode>
+    <Name>Flap Zımpara Diski 125 mm 80 Kum</Name>
+    <Unit>ADET</Unit>
+    <Warehouse>SUBE-IZMIR</Warehouse>
+    <Quantity>-4</Quantity>
+    <CriticalLevel>0</CriticalLevel>
+  </Item>
+  <Item>
+    <Sku>MTR-AC-075</Sku>
+    <Barcode>8690000000111</Barcode>
+    <Name>Asenkron Motor 0,75 kW 1500 d/dk</Name>
+    <Unit>ADET</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>3</Quantity>
+    <CriticalLevel>2</CriticalLevel>
+    <SerialNo>SN-ORNEK-0101</SerialNo>
+  </Item>
+  <Item>
+    <Sku>SMN-M10-DIN934</Sku>
+    <Barcode>8690000000128</Barcode>
+    <Unit>KUTU</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>64</Quantity>
+    <CriticalLevel>15</CriticalLevel>
+  </Item>
+  <Item>
+    <Sku>PNS-KMP-250</Sku>
+    <Barcode>8,69052E+12</Barcode>
+    <Name>Kombine Pense 250 mm</Name>
+    <Unit>ADET</Unit>
+    <Warehouse>SUBE-ANKARA</Warehouse>
+    <Quantity>18</Quantity>
+    <CriticalLevel>6</CriticalLevel>
+  </Item>
+  <Item>
+    <Sku>ELD-NTR-09</Sku>
+    <Barcode>DAHILI-000127</Barcode>
+    <Name>Nitril Kaplı İş Eldiveni No 9</Name>
+    <Unit>CIFT</Unit>
+    <Warehouse>SUBE-ANKARA</Warehouse>
+    <Quantity>140</Quantity>
+    <CriticalLevel>60</CriticalLevel>
+  </Item>
+  <Item>
+    <Sku>RDK-SNS-I40</Sku>
+    <Barcode>8690000000159</Barcode>
+    <Name>Sonsuz Vidalı Redüktör i=40</Name>
+    <Unit>ADET</Unit>
+    <Warehouse>MERKEZ</Warehouse>
+    <Quantity>1</Quantity>
+    <CriticalLevel>0</CriticalLevel>
+    <SerialNo>SN-ORNEK-0202</SerialNo>
+  </Item>
+  <Item>
+    <Sku>RDK-SNS-I40</Sku>
+    <Barcode>8690000000159</Barcode>
+    <Name>Sonsuz Vidalı Redüktör i=40</Name>
+    <Unit>ADET</Unit>
+    <Warehouse>SUBE-IZMIR</Warehouse>
+    <Quantity>1</Quantity>
+    <CriticalLevel>0</CriticalLevel>
+    <SerialNo>SN-ORNEK-0202</SerialNo>
+  </Item>
+</InventoryMigration>

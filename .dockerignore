@@ -1,0 +1,9 @@
+# Allow list: nothing reaches the build context by accident.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!src
+!data
+**/__pycache__
+**/*.py[cod]
