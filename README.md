@@ -1,6 +1,6 @@
 # erp-audit-mcp
 
-> **English:** A read-only auditor for ERP inventory and migration files (XML, CSV, SQLite) that finds schema errors, bad or missing barcodes, duplicates and critical stock levels. The same checks are available to people through a local web page and a command line tool, and to AI assistants through a Model Context Protocol (MCP) server.
+> **English:** A read-only auditor for ERP inventory and migration files (XML, CSV, SQLite) that finds schema errors, bad or missing barcodes, duplicates and critical stock levels. The same checks are available to people through a local web page and a command line tool, and to AI assistants through a Model Context Protocol (MCP) server. A second, separate MCP server (`nexus-erp-mcp`) lets an assistant query and change the live records of a running Nexus ERP.
 
 ## Kısaca
 
@@ -321,6 +321,37 @@ Kaynaklar: `erp://files`, `erp://rules`, `erp://schema/inventory.xsd`, `erp://re
 - "4006381333932 geçerli bir barkod mu?"
 - "Tedarikçiye göndermek için Markdown rapor hazırla."
 
+## Canlı Nexus ERP sunucusu
+
+`nexus-erp-mcp`, çalışan bir Nexus ERP'yi asistana bağlar: "STK-0012'nin stoğunu 50 yap", "Şener Medya'ya 3 kulaklıklık sipariş aç ve onayla" gibi istekler gerçek kayda dönüşür. Nexus ERP (FastAPI ve React ile yazılmış stok, cari, sipariş ve fatura uygulaması) ayrı bir projedir ve bu depoda yoktur. Denetim sunucusu `erp-audit-mcp` bundan etkilenmez, salt-okunur kalır.
+
+| Alan | Sorgulama | Ekleme | Değiştirme, iptal, silme |
+| --- | --- | --- | --- |
+| Stok | ürün listesi ve kartı, kategoriler, hareketler | ürün, stok girişi ve çıkışı | ürün bilgileri ve SKU, stoğu sayıma eşitleme, yanlış hareketi ters hareketle düzeltme, ürün silme |
+| Cari | liste ve kart, bakiye, son belgeler | müşteri, tedarikçi | bilgiler ve cari kodu, silme |
+| Sipariş | liste, ayrıntı, tarih aralığı | sipariş | beklemedeki siparişi düzenleme; onay, sevk, teslim, iptal; onayı ve sevki geri alma |
+| Fatura | liste, ayrıntı, özet, vadesi geçenler | siparişten veya doğrudan fatura | vade tarihi, tahsilat, tahsilatı geri alma, iptal |
+| Analitik | genel durum, ciro ve talep tahmini, sipariş önerisi, ABC, müşteri grupları, kategoriler, olağandışı günler | | |
+
+Bilerek olmayanlar: sipariş ve fatura silinmez, iptal edilir. Kesilmiş faturanın satırı ve tutarı değişmez. Hareketi olan cari ve belgede geçen ürün silinmez.
+
+Claude Code'a eklemek için, proje klasöründe:
+
+```powershell
+claude mcp add nexus-erp --env NEXUS_MCP_ALLOW_WRITE=1 -- "$PWD\.venv\Scripts\nexus-erp-mcp.exe"
+```
+
+| Ortam değişkeni | Anlamı |
+| --- | --- |
+| `NEXUS_MCP_ALLOW_WRITE` | `1` ise ekleme, değiştirme ve silme açılır. Yoksa yalnız sorgulama araçları görünür. |
+| `NEXUS_API_URL` | Nexus'un adresi. Varsayılan `http://127.0.0.1:8000`. |
+
+- **Nexus ERP açık olmalıdır.** Kapalıysa araçlar bunu söyler ve hiçbir şeyi değiştirmez.
+- **Değişiklikler anında gerçek kayda işlenir.** Asistana silme, iptal, sevk ve tahsilattan önce onay istemesi söylenir. Bu bir talimattır, teknik engel değildir; asistanınızın araç izinlerinde de bu araçlar için onay açık kalsın.
+- Asistanın okuduğu müşteri ve fatura bilgileri, o asistanın sağlayıcısına gönderilir.
+
+Ayrıntılar: [ARCHITECTURE.md, bölüm 8](ARCHITECTURE.md#8-canlı-nexus-erp-sunucusu).
+
 ## Dosya biçimleri
 
 | CSV ve SQLite sütunu | Kabul edilen Türkçe başlıklar | XML elemanı | Zorunlu |
@@ -374,6 +405,7 @@ src/erp_audit/
   cli/                 terminal arayüzü (Typer, Rich)
   web/                 tarayıcı ekranı (Starlette; HTML, CSS ve JavaScript, derleme adımı yok)
   mcp_server/          yapay zekâ asistanları için araçlar (MCP SDK)
+  nexus/               canlı Nexus ERP sunucusu: API istemcisi ve araçlar
 tests/                 300'den fazla otomatik test
 ```
 
@@ -383,7 +415,7 @@ Kodu okumaya `core/validators.py` ve `core/inventory.py` ile başlayın; işin �
 
 - XML biçimi bu projeye özeldir. Belirli bir ERP ürününün dışa aktarım dosyasını doğrudan okumaz, önce alanları eşlemek gerekir.
 - Yalnız [tablodaki](#dosya-biçimleri) sütun başlıkları tanınır. Farklı adlar için önce dosyadaki başlığı değiştirmek gerekir.
-- Birim çevrimi yapılmaz ve sunucular ağ üzerinden değil, yalnız aynı bilgisayarda çalışır.
+- Birim çevrimi yapılmaz ve MCP sunucuları ağ üzerinden değil, yalnız aynı bilgisayarda çalışır.
 
 ## Geliştirme
 
@@ -395,6 +427,8 @@ ruff format --check .
 mypy
 python -m build --wheel
 ```
+
+Gerçek Nexus ERP'yle çalışan testler (`tests/nexus/*_live.py`) yalnız `NEXUS_ERP_BACKEND` tanımlıysa çalışır, yoksa atlanır. Boş ve geçici bir veritabanı kullanırlar.
 
 Testler [ARCHITECTURE.md](ARCHITECTURE.md) içindeki sözleşmeye dayanır. Örnek veritabanı `data/sample_inventory.csv` dosyasından üretilir:
 

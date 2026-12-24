@@ -19,6 +19,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
+    "httpx2>=2.10,<3",
     "lxml>=6.2",
     "mcp>=2.4,<3",
     "pydantic>=2.14,<3",
@@ -41,6 +42,7 @@ dev = [
 erp-audit = "erp_audit.cli.main:app"
 erp-audit-mcp = "erp_audit.mcp_server.server:main"
 erp-audit-web = "erp_audit.web.server:main"
+nexus-erp-mcp = "erp_audit.nexus.server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/erp_audit"]

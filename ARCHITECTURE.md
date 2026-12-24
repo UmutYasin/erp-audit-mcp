@@ -2,6 +2,8 @@
 
 `erp-audit-mcp`, ERP veri göçü dosyalarını (XML, CSV, SQLite) **salt-okunur** denetler. Aynı iş mantığını üç arayüz kullanır: insanlar için web ekranı ve CLI, AI ajanları için MCP sunucusu.
 
+Depoda bundan bağımsız ikinci bir MCP sunucusu daha vardır: `nexus-erp-mcp`, çalışan bir Nexus ERP'nin **canlı kayıtlarını** okur ve değiştirir ([bölüm 8](#8-canlı-nexus-erp-sunucusu)). Bölüm 1-7 yalnız denetim tarafını anlatır.
+
 ## 1. Katmanlar
 
 ```text
@@ -197,7 +199,39 @@ Dosya adı `X-File-Name` başlığında, yüzde kodlamasıyla gelir. Beklenen ha
 - **Erişim:** yalnız `127.0.0.1`. `Host` denetimi DNS rebinding'i, zorunlu özel başlık başka sitelerin isteklerini engeller (CORS izni verilmez).
 - **Sayfa:** CSP yalnız kendi dosyalarına izin verir. Dosya içeriği DOM'a yalnız metin olarak girer.
 
-## 8. Örnek veri sözleşmesi
+## 8. Canlı Nexus ERP sunucusu
+
+`nexus-erp-mcp`, asistanın araç çağrılarını Nexus ERP'nin HTTP API'sine çevirir. Denetim koduyla ortak bir parçası yoktur; ayrı sunucu olduğu için dosya denetimi salt-okunur kalır.
+
+```text
+asistan ──stdio──> nexus/server.py ──> nexus/tools/*.py ──> nexus/client.py ──HTTP──> Nexus ERP API ──> veritabanı
+                   talimat, izin       bir araç = bir işlem   istek, hata çevirisi       iş kuralları
+```
+
+| Dosya | Görev |
+| --- | --- |
+| `nexus/client.py` | Ağa çıkan tek modül. Kodla kayıt bulma, hataları Türkçe mesaja çevirme, yazmaları sıraya koyma |
+| `nexus/toolkit.py` | Araçların ortak parçaları: kayıt, izin işaretleri, argüman ve sonuç tipleri |
+| `nexus/tools/` | Alan başına bir modül: `stock`, `customers`, `orders`, `invoices`, `analytics` |
+| `nexus/server.py` | Asistana verilen talimat, yazma izni, giriş noktası |
+
+| Karar | Gerekçe |
+| --- | --- |
+| Veritabanına değil API'ye bağlanır | Stok, durum ve bakiye kuralları Nexus'tadır. Doğrudan SQL bu kuralları atlar ve kayıtları bozabilirdi. |
+| Araçlar kod alır (`STK-0001`), iç kayıt numarası almaz | Model yanlış numara verirse başka bir kayıt değişirdi. Kod birebir aranır; kısmi eşleşme kabul edilmez, benzer kodlar öneri olarak döner. |
+| Yazma varsayılan olarak kapalı | `NEXUS_MCP_ALLOW_WRITE=1` yoksa değiştiren araçlar kaydedilmez, model onları görmez. |
+| Yazma tekrarlanmaz | Yanıt gelmezse işlem kaydedilmiş olabilir. Araç "sonuç bilinmiyor, önce sorgulayın" der; körlemesine tekrar ikinci bir kayıt açardı. |
+| Bir araçta en çok bir yazma isteği, o da en sonda | Aramalar önce biter. Yarım kalan değişiklik olmaz, sonradan başarısız olan bir arama kaydedilmiş işlemi başarısız göstermez. |
+| Yazmalar tek tek gönderilir | Asistanlar araçları aynı anda çağırabilir. Kilit yalnız bu süreci korur; başka istemcilere karşı koruma Nexus'un işidir. |
+| Bilinmeyen parametre reddedilir | SDK fazla parametreyi sessizce atar. "100 TL tahsil et" isteği, tutar parametresi olmadığı için faturanın tamamını ödenmiş sayardı. |
+
+**İşaretler:** sorgulayan araçlar `readOnlyHint=true`, yalnız kayıt ekleyenler `destructiveHint=false`, değiştiren, iptal eden ve silenler `destructiveHint=true`. Bunlar istemciye ipucudur, güvenlik sınırı değildir. Asıl sınır yazma izni ve Nexus'un kurallarıdır.
+
+**Güvenlik:** ERP'deki ad ve notlar güvenilmez veridir; görünmez karakterler temizlenir ve sunucu talimatı bu metinlerdeki yönergelerin izlenmemesini ister. Nexus'ta giriş ve yetki yoktur, bu yüzden Nexus'u yalnız kendi bilgisayarınızda çalıştırın. Asistanın okuduğu kayıtlar, o asistanın sağlayıcısına gider.
+
+**Testler:** `tests/nexus/test_*.py` hazır yanıtlarla her yerde çalışır. `*_live.py` gerçek Nexus'u boş ve geçici bir veritabanıyla başlatır; bunun için `NEXUS_ERP_BACKEND` Nexus'un `backend` klasörünü göstermelidir, yoksa bu testler atlanır.
+
+## 9. Örnek veri sözleşmesi
 
 Testler bu tabloya dayanır.
 
