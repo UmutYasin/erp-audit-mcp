@@ -73,17 +73,19 @@ def test_list_products(fake, assistant):
         "has_more": True,
         "products": [SHOWN],
     }
-    assert dict(fake.requests[0].url.params) == {"page": "2", "size": "20"}
+    assert dict(fake.requests[0].url.params) == {"sort": "name", "page": "2", "size": "20"}
 
 
 def test_list_products_with_every_filter(fake, assistant):
     fake.answer("GET", "/products/categories", CATEGORIES)
     fake.page("/products")
-    assistant.ok("list_products", search="vida", category="hırdavat", low_stock=True, limit=5)
+    filters = {"search": "vida", "category": "hırdavat", "low_stock": True}
+    assistant.ok("list_products", **filters, sort="stock", limit=5)
     assert dict(fake.requests[-1].url.params) == {
         "q": "vida",
         "category": "Hırdavat",
         "low_stock": "true",
+        "sort": "stock",
         "page": "1",
         "size": "5",
     }

@@ -68,17 +68,21 @@ def sales(fake):
 @pytest.mark.parametrize("tool", ["list_orders", "list_invoices"])
 def test_omitted_filters_are_not_sent(sales, assistant, tool):
     assistant.ok(tool)
-    assert dict(sales.requests[-1].url.params) == {"page": "1", "size": "20"}
+    assert dict(sales.requests[-1].url.params) == {"sort": "date", "page": "1", "size": "20"}
 
 
 @pytest.mark.parametrize(
     ("tool", "arguments", "sent"),
     [
-        ("list_orders", {"status": "onaylandi"}, {"status": "onaylandi"}),
+        (
+            "list_orders",
+            {"status": "onaylandi", "sort": "total"},
+            {"status": "onaylandi", "sort": "total"},
+        ),
         (
             "list_invoices",
-            {"status": "odenmedi", "overdue_only": True},
-            {"status": "odenmedi", "overdue": "true"},
+            {"status": "odenmedi", "overdue_only": True, "sort": "due_date"},
+            {"status": "odenmedi", "overdue": "true", "sort": "due_date"},
         ),
     ],
 )

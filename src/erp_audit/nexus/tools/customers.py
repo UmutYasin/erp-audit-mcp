@@ -53,7 +53,9 @@ class CustomerSummary(Record):
     type: Text = Field(description=TYPES)
     city: Text | None
     balance: float = Field(description="Unpaid invoices including VAT: what the customer owes")
-    total_revenue: float = Field(description="Total of all invoices except cancelled ones")
+    total_revenue: float = Field(
+        description="All invoices except cancelled ones, paid or not, excluding VAT"
+    )
     order_count: int = Field(description="All orders, including cancelled ones")
 
 

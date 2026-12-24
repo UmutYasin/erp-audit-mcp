@@ -94,14 +94,23 @@ def _register_queries(kit: Toolkit) -> None:
             date | None, Field(description="First invoice date to include.")
         ] = None,
         date_to: Annotated[date | None, Field(description="Last invoice date to include.")] = None,
+        sort: Annotated[
+            Literal["date", "total", "due_date"],
+            Field(
+                description="date puts the newest first, total the highest amount first, "
+                "due_date the earliest due date first."
+            ),
+        ] = "date",
         page: PageNumber = 1,
         limit: Limit = DEFAULT_LIMIT,
     ) -> InvoicePage:
-        """List invoices, newest first, and find the number of an invoice.
+        """List invoices, newest first by default, and find the number of an invoice.
 
-        `search` matches the invoice number and the customer name. For the total amount of
-        unpaid or overdue invoices use get_invoice_summary instead of adding up pages. The lines
-        are in get_invoice.
+        `search` matches the invoice number and the customer name. Use sort="total" for "the 5
+        biggest invoices" and sort="due_date" with `overdue_only` for "which are overdue the
+        longest?". Cancelled invoices are included unless `status` or `overdue_only` is given.
+        For the total amount of unpaid or overdue invoices use get_invoice_summary instead of
+        adding up pages. The lines are in get_invoice.
         """
         customer_id = None
         if customer_code is not None:
@@ -115,6 +124,7 @@ def _register_queries(kit: Toolkit) -> None:
                 "customer_id": customer_id,
                 "date_from": date_from.isoformat() if date_from else None,
                 "date_to": date_to.isoformat() if date_to else None,
+                "sort": sort,
                 "page": page,
                 "size": limit,
             },

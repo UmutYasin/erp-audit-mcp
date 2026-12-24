@@ -144,14 +144,23 @@ def _register_queries(kit: Toolkit) -> None:
         low_stock: Annotated[
             bool, Field(description="Only products at or below their minimum stock.")
         ] = False,
+        sort: Annotated[
+            Literal["name", "stock", "sale_price"],
+            Field(
+                description="name sorts alphabetically, stock puts the lowest stock first, "
+                "sale_price the highest price first."
+            ),
+        ] = "name",
         page: PageNumber = 1,
         limit: Limit = DEFAULT_LIMIT,
     ) -> ProductList:
-        """List products with prices and stock, sorted by name.
+        """List products with prices and stock, sorted by name by default.
 
         Use it to find the SKU for a product name, to browse a category, or with `low_stock` to
-        see what has to be reordered. `search` looks for a part of the name or SKU. All filters
-        that are given must match. For the count alone, read `total`.
+        see what has to be reordered. `search` looks for a part of the name or SKU. Use
+        sort="stock" for "what do we have the least of?" and sort="sale_price" for the most
+        expensive products. All filters that are given must match. For the count alone, read
+        `total`.
         """
         answer = kit.nexus.get(
             "/products",
@@ -159,6 +168,7 @@ def _register_queries(kit: Toolkit) -> None:
                 "q": search,
                 "category": _known_category(kit.nexus, category) if category else None,
                 "low_stock": low_stock or None,
+                "sort": sort,
                 "page": page,
                 "size": limit,
             },

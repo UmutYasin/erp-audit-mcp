@@ -85,13 +85,13 @@ def test_balance_follows_the_invoices(live):
 
     invoice = sell(live, "PAY-1", price=250)
     owing = live.ok("get_customer", code="PAY-1")
-    assert (owing["balance"], owing["total_revenue"], owing["invoice_count"]) == (300, 300, 1)
+    assert (owing["balance"], owing["total_revenue"], owing["invoice_count"]) == (300, 250, 1)
     assert owing["latest_invoices"][0]["invoice_no"] == invoice["invoice_no"]
     assert owing["latest_invoices"][0]["status"] == "odenmedi"
 
     live.nexus.post(f"/invoices/{invoice['id']}/pay")
     paid = live.ok("get_customer", code="PAY-1")
-    assert (paid["balance"], paid["total_revenue"]) == (0, 300)
+    assert (paid["balance"], paid["total_revenue"]) == (0, 250)
     assert paid["latest_invoices"][0]["status"] == "odendi"
 
 

@@ -270,6 +270,26 @@ def test_order_filters_and_pages(live):
     assert live.ok("list_orders", search=first)["orders"][0]["customer_name"] == shop.name
 
 
+def test_sort_by_amount_and_due_date(live):
+    shop = Shop(live, "SIRALA")
+    sku = shop.product(stock_qty=100)
+    orders, invoices = [], []
+    for quantity, due_days in ((2, 30), (5, 10), (1, 20)):
+        orders.append(shop.order((sku, quantity)))
+        invoices.append(shop.invoice((sku, quantity), due_days=due_days)["invoice_no"])
+
+    def numbers(tool, sort):
+        page = live.ok(tool, customer_code="SIRALA", sort=sort, limit=2)
+        assert (page["total"], page["has_more"]) == (3, True)
+        return [record.get("order_no") or record["invoice_no"] for record in page[tool[5:]]]
+
+    assert numbers("list_orders", "date") == [orders[2], orders[1]]
+    assert numbers("list_orders", "total") == [orders[1], orders[0]]
+    assert numbers("list_invoices", "date") == [invoices[2], invoices[1]]
+    assert numbers("list_invoices", "total") == [invoices[1], invoices[0]]
+    assert numbers("list_invoices", "due_date") == [invoices[1], invoices[2]]
+
+
 def test_date_range_includes_both_ends(live):
     shop = Shop(live, "TARIH")
     items = lines((shop.product(stock_qty=100), 1))

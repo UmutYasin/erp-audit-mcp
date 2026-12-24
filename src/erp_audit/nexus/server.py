@@ -27,6 +27,9 @@ customer code (MUS-0001), order number (SIP-2026-000001), invoice number (FTR-20
 When the user gives a name, find the code with the matching list tool first. If several records \
 fit, ask which one is meant; do not guess.
 
+For the highest, lowest or oldest records, use the `sort` argument of the list tool with a small \
+`limit`. Never rank or pick them yourself from a longer list.
+
 Amounts are in Turkish lira. Unit prices exclude VAT, order and invoice totals include it. \
 Error messages are in Turkish: explain them in the user's language and keep codes unchanged.
 

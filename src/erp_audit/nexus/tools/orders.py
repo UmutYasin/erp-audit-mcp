@@ -82,14 +82,19 @@ def _register_queries(kit: Toolkit) -> None:
         ] = None,
         date_from: Annotated[date | None, Field(description="First order date to include.")] = None,
         date_to: Annotated[date | None, Field(description="Last order date to include.")] = None,
+        sort: Annotated[
+            Literal["date", "total"],
+            Field(description="date puts the newest first, total the highest amount first."),
+        ] = "date",
         page: PageNumber = 1,
         limit: Limit = DEFAULT_LIMIT,
     ) -> OrderPage:
-        """List orders, newest first, and find the number of an order.
+        """List orders, newest first by default, and find the number of an order.
 
-        `search` matches the order number and the customer name. `total` counts all matches, so
-        questions like "how many orders wait for approval" need only one call. The lines are in
-        get_order.
+        `search` matches the order number and the customer name. Use sort="total" for "the 5
+        biggest orders". Cancelled orders are included unless `status` is given. `total` counts
+        all matches, so questions like "how many orders wait for approval" need only one call.
+        The lines are in get_order.
         """
         customer_id = None
         if customer_code is not None:
@@ -102,6 +107,7 @@ def _register_queries(kit: Toolkit) -> None:
                 "customer_id": customer_id,
                 "date_from": date_from.isoformat() if date_from else None,
                 "date_to": date_to.isoformat() if date_to else None,
+                "sort": sort,
                 "page": page,
                 "size": limit,
             },

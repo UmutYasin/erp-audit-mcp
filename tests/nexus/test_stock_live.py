@@ -94,6 +94,17 @@ def test_filters_and_pages(live):
     assert (skus(last), last["has_more"]) == (["LOW-2"], False)
 
 
+def test_sort_by_stock_and_price(live):
+    for number, (stock, price) in enumerate(((7, 30), (0.5, 10), (12, 20))):
+        fields = {"opening_stock": stock, "sale_price": price}
+        create(live, f"SORT-{number}", category="Sıralama", **fields)
+    listed = {"category": "Sıralama", "limit": 2}
+    assert skus(live.ok("list_products", **listed)) == ["SORT-0", "SORT-1"]
+    assert skus(live.ok("list_products", **listed, sort="stock")) == ["SORT-1", "SORT-0"]
+    assert skus(live.ok("list_products", **listed, sort="sale_price")) == ["SORT-0", "SORT-2"]
+    assert skus(live.ok("list_products", **listed, sort="stock", page=2)) == ["SORT-2"]
+
+
 def test_search_ignores_turkish_letter_case(live):
     create(live, "CASE-1", name="Ilık Çay")
     for search in ("ılık çay", "ILIK ÇAY", "ilik çay", "ilik cay"):
